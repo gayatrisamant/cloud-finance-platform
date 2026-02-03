@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloud-finance-frontend
+  labels:
+    app: cloud-finance-frontend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: cloud-finance-frontend
+  template:
+    metadata:
+      labels:
+        app: cloud-finance-frontend
+    spec:
+      containers:
+        - name: frontend
+          image: cloud-finance-frontend:latest
+          ports:
+            - containerPort: 80
+          env:
+            - name: API_BASE_URL
+              value: http://cloud-finance-backend:8000
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "256Mi"
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cloud-finance-frontend
+  labels:
+    app: cloud-finance-frontend
+spec:
+  type: ClusterIP
+  selector:
+    app: cloud-finance-frontend
+  ports:
+    - port: 80
+      targetPort: 80
