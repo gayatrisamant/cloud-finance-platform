@@ -1,0 +1,71 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: cloud-finance-postgres-pvc
+  labels:
+    app: cloud-finance-postgres
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloud-finance-postgres
+  labels:
+    app: cloud-finance-postgres
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cloud-finance-postgres
+  template:
+    metadata:
+      labels:
+        app: cloud-finance-postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16
+          ports:
+            - containerPort: 5432
+          envFrom:
+            - secretRef:
+                name: cloud-finance-postgres
+          volumeMounts:
+            - name: postgres-data
+              mountPath: /var/lib/postgresql/data
+            - name: postgres-init
+              mountPath: /docker-entrypoint-initdb.d/init.sql
+              subPath: init.sql
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "finance"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+      volumes:
+        - name: postgres-data
+          persistentVolumeClaim:
+            claimName: cloud-finance-postgres-pvc
+        - name: postgres-init
+          configMap:
+            name: cloud-finance-postgres-init
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cloud-finance-postgres
+  labels:
+    app: cloud-finance-postgres
+spec:
+  type: ClusterIP
+  selector:
+    app: cloud-finance-postgres
+  ports:
+    - port: 5432
+      targetPort: 5432

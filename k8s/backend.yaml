@@ -1,0 +1,75 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloud-finance-backend
+  labels:
+    app: cloud-finance-backend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: cloud-finance-backend
+  template:
+    metadata:
+      labels:
+        app: cloud-finance-backend
+    spec:
+      containers:
+        - name: backend
+          image: cloud-finance-backend:latest
+          ports:
+            - containerPort: 8000
+          env:
+            - name: CFP_DB_HOST
+              value: cloud-finance-postgres
+            - name: CFP_DB_PORT
+              value: "5432"
+            - name: CFP_DB_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: cloud-finance-postgres
+                  key: POSTGRES_DB
+            - name: CFP_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: cloud-finance-postgres
+                  key: POSTGRES_USER
+            - name: CFP_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: cloud-finance-postgres
+                  key: POSTGRES_PASSWORD
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cloud-finance-backend
+  labels:
+    app: cloud-finance-backend
+spec:
+  type: ClusterIP
+  selector:
+    app: cloud-finance-backend
+  ports:
+    - port: 8000
+      targetPort: 8000
